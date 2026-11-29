@@ -82,12 +82,7 @@ import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
 import {TableHeaderCell} from './TableHeaderCell';
 import {TableHeader} from './TableHeader';
-import {
-  countHeaderGroupLevels,
-  planHeaderGroupRows,
-  TableHeaderFillerCell,
-} from './tableHeaderGroups';
-import {pinHeaderSpan, resolvePinnedColumnRuns} from './tablePinnedColumnRuns';
+import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import {TableBody} from './TableBody';
 import {
   bodyRowPlacement,
@@ -737,26 +732,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  const headerGroupLevels = useMemo(
-    () => countHeaderGroupLevels(resolvedColumns),
-    [resolvedColumns],
-  );
+  // Group header rows render only when a plugin turns them on.
+  const headerGroups = resolveTableHeaderGroups(plugins);
+  const headerGroupLevels = headerGroups?.levels(resolvedColumns) ?? 0;
   const headerRowCount =
     mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
-  // A group cell never spans a pinned edge, so its pinned part can stick.
-  const headerGroupRows = useMemo(() => {
-    if (headerGroupLevels === 0) {
-      return [];
-    }
-    const {startCount, endCount} = resolvePinnedColumnRuns(
-      plugins,
-      resolvedColumns,
-    );
-    return planHeaderGroupRows(
-      resolvedColumns,
-      new Set([startCount, resolvedColumns.length - endCount]),
-    );
-  }, [headerGroupLevels, plugins, resolvedColumns]);
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -1163,40 +1143,17 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? renderedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
-    const groupHeaderRows = headerGroupRows.map(({level, cells}) => (
-      <RowComponent
-        key={`\u0000group:${level}`}
-        aria-rowindex={windowPlan.isWindowed ? level + 1 : undefined}
-        isHeaderRow>
-        {cells.map(cell => {
-          const cellProps = pinHeaderSpan(
-            plugins,
-            {
-              htmlProps: {colSpan: cell.end - cell.start},
-              xstyle: [],
-            },
-            cell.start,
-            cell.end - 1,
-            resolvedColumns,
-          );
-          return cell.kind === 'filler' ? (
-            <TableHeaderFillerCell
-              key={cell.start}
-              htmlProps={cellProps.htmlProps}
-              xstyle={cellProps.xstyle}
-            />
-          ) : (
-            <HeaderCellComponent
-              key={cell.start}
-              {...cellProps.htmlProps}
-              scope="col"
-              xstyle={cellProps.xstyle}>
-              {cell.header}
-            </HeaderCellComponent>
-          );
-        })}
-      </RowComponent>
-    ));
+    const hasGroupRows = headerGroups != null && headerGroupLevels > 0;
+    const groupHeaderRows = hasGroupRows
+      ? headerGroups.renderRows({
+          columns: resolvedColumns,
+          plugins,
+          columnLayout,
+          isWindowed: windowPlan.isWindowed,
+          Row: RowComponent,
+          HeaderCell: HeaderCellComponent,
+        })
+      : [];
 
     const headerRowRenderProps = applyPlugins(
       elementPlugins,
@@ -1286,14 +1243,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
           children
         ) : (
           <>
-            {hasColumns && groupHeaderRows.length > 0 && (
+            {hasColumns && hasGroupRows && (
               <colgroup>
-                {resolvedColumns.map((column, columnIndex) => (
-                  <col
-                    key={column.key}
-                    style={{width: columnWidths[columnIndex]}}
-                  />
-                ))}
+                {headerGroups.renderColumns(
+                  resolvedColumns,
+                  columnWidths,
+                  columnLayout,
+                )}
               </colgroup>
             )}
             {hasColumns && (
