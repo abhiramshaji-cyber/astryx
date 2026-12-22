@@ -733,9 +733,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
   const headerGroups = resolveTableHeaderGroups(plugins);
-  const headerGroupLevels = headerGroups?.levels(resolvedColumns) ?? 0;
-  const headerRowCount =
-    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -823,6 +820,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
         applyPlugins([modulePlugin], p => p.transformColumns, resolvedColumns),
       )
     : resolvedColumns;
+  // The group header rows span the columns the column header row renders.
+  const headerGroupLevels = headerGroups?.levels(renderedColumns) ?? 0;
+  const headerRowCount =
+    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
   // The messages exist only in development, so a production table carries
   // none of their text and calls no diagnostic hook.
   if (process.env.NODE_ENV !== 'production') {
@@ -1147,8 +1148,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
     const hasGroupRows = headerGroups != null && headerGroupLevels > 0;
     const groupHeaderRows = hasGroupRows
       ? headerGroups.renderRows({
-          columns: resolvedColumns,
-          plugins,
+          columns: renderedColumns,
+          plugins: elementPlugins,
           columnLayout,
           isWindowed: windowPlan.isWindowed,
           Row: RowComponent,
@@ -1247,7 +1248,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
             {hasColumns && hasGroupRows && (
               <colgroup>
                 {headerGroups.renderColumns(
-                  resolvedColumns,
+                  renderedColumns,
                   columnWidths,
                   columnLayout,
                 )}

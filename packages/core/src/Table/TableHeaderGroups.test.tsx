@@ -7,7 +7,12 @@ import {Table, type TableProps} from './Table';
 import {useTableHeaderGroups} from './plugins/headerGroups/useTableHeaderGroups';
 import {pixel} from './columnUtils';
 import {useTableColumnResize} from './plugins/columnResize/useTableColumnResize';
-import type {TableColumn, TablePlugin, TableRowContext} from './types';
+import type {
+  TableAccessibilityModule,
+  TableColumn,
+  TablePlugin,
+  TableRowContext,
+} from './types';
 import {useTableSortable} from './plugins/sortable/useTableSortable';
 import {useTableSelection} from './plugins/selection/useTableSelection';
 import {useTableStickyColumns} from './plugins/stickyColumns/useTableStickyColumns';
@@ -414,6 +419,50 @@ describe('Table column header groups', () => {
     expect(regionHeader().style.width).toBe('250px');
     expect(columnElements()[0].style.width).toBe('');
     expect(styledWidth(columnElements()[0])).toBe('250px');
+  });
+
+  it("lays out the group rows over the columns an active accessibility module's column transform adds", () => {
+    const withColumn = {
+      mode: 'grid',
+      plugin: () => ({
+        rowModel: 'flat',
+        transformColumns: (cols: TableColumn<Sale>[]) => [
+          ...cols,
+          {key: 'module', header: 'Module'},
+        ],
+      }),
+    } as TableAccessibilityModule;
+    const {container} = render(
+      <GroupedTable
+        data={sales}
+        idKey="id"
+        columns={quarterColumns}
+        aria-label="Sales"
+        accessibility={withColumn}
+      />,
+    );
+    const rows = Array.from(
+      container.querySelectorAll<HTMLTableRowElement>('thead > tr'),
+    );
+    expect(rows).toHaveLength(2);
+    const [groups, columns] = rows;
+    expect(Array.from(columns.cells).map(cell => cell.textContent)).toEqual([
+      'Region',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Module',
+    ]);
+    expect(describeRow(groups)).toEqual([
+      '/td/1',
+      'Q1/th/3',
+      'Q2/th/1',
+      '/td/1',
+    ]);
+    expect(container.querySelectorAll('table > colgroup > col')).toHaveLength(
+      6,
+    );
   });
 
   it('puts a filler above a column a plugin adds, and keeps controls in the column header row', () => {
