@@ -10,7 +10,11 @@
  */
 
 import {useRef, useEffect, useMemo, useState} from 'react';
-import type {SeriesDef, ResolvedPoint} from '../types';
+import {
+  DEFAULT_SERIES_COLOR,
+  type SeriesDef,
+  type ResolvedPoint,
+} from '../types';
 import type {ScaleBand} from 'd3-scale';
 import {
   hexToGL,
@@ -167,12 +171,18 @@ function cellModel(
 ): CellModel {
   const columns = bandSteps(xScale);
   const rows = bandSteps(yScale);
+  const columnIndex = new Map(columns.categories.map((c, i) => [c, i]));
+  const rowIndex = new Map(rows.categories.map((r, i) => [r, i]));
+  const {pairs, firstRow} = resolveHeatmapPairs(data, cells, xScale);
+  const paintBox = (column: number, row: number) =>
+    cellPaintBox(columns, rows, column, row, cells.cellGap);
   return {
     def,
     cells,
-    columnIndex: new Map(columns.categories.map((c, i) => [c, i])),
-    rowIndex: new Map(rows.categories.map((r, i) => [r, i])),
-    ...resolveHeatmapPairs(data, cells, xScale),
+    columnIndex,
+    rowIndex,
+    pairs,
+    firstRow,
     pick(x, y) {
       const column = stepAt(columns, x);
       const row = stepAt(rows, y);
@@ -180,8 +190,38 @@ function cellModel(
         ? null
         : {column: columns.categories[column], row: rows.categories[row]};
     },
-    paintBox: (column, row) =>
-      cellPaintBox(columns, rows, column, row, cells.cellGap),
+    paintBox,
+    hovered(pick, rowData, textContext) {
+      const column = columnIndex.get(pick.column);
+      const row = rowIndex.get(pick.row);
+      if (column == null || row == null) {
+        return null;
+      }
+      const value = pairs.get(pick.column)?.get(pick.row)?.value ?? null;
+      const xIndex = firstRow.get(pick.column);
+      return {
+        column,
+        row,
+        xValue: xIndex == null ? pick.column : rowData[xIndex][cells.xKey],
+        seriesValue: {
+          key: def.key,
+          label: pick.row,
+          color: def.color ?? def._resolvedColor ?? DEFAULT_SERIES_COLOR,
+          type: def.type,
+          value,
+          formattedValue: formatValueText(value, undefined, textContext),
+        },
+      };
+    },
+    anchor(column, row, left, top) {
+      const box = paintBox(column, row);
+      return {
+        left: left + box.x,
+        top: top + box.y,
+        right: left + box.x + box.width,
+        bottom: top + box.y + box.height,
+      };
+    },
   };
 }
 

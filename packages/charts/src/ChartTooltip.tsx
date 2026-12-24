@@ -67,7 +67,7 @@ import {
   type TooltipSeriesValue,
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
-import {DEFAULT_SERIES_COLOR, isUtilityMarkType} from './types';
+import {isUtilityMarkType} from './types';
 import {isBandScale, xPixel} from './utils';
 import {formatValueText} from './valueText';
 import {
@@ -705,13 +705,15 @@ export function ChartTooltip({
           return;
         }
         const svgRect = svg.getBoundingClientRect();
-        const box = cellModel.paintBox(column, row);
-        const left = svgRect.left + margin.left + box.x;
-        const top = svgRect.top + margin.top + box.y;
         // A cell card mirrors in a right-to-left region; the x-group and
         // point cards do not.
         const {x, y} = placeCard(
-          {left, top, right: left + box.width, bottom: top + box.height},
+          cellModel.anchor(
+            column,
+            row,
+            svgRect.left + margin.left,
+            svgRect.top + margin.top,
+          ),
           {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
           {width: window.innerWidth, height: window.innerHeight},
           placement,
@@ -909,35 +911,13 @@ export function ChartTooltip({
     [pointSeries, series],
   );
   const datum = activeIndex != null ? data[activeIndex] : undefined;
-  // The hovered cell, while its column and row are still in the chart. Its
-  // row carries the pair's last finite value, or null for a missing cell.
-  const cell = useMemo(() => {
-    if (!cellModel || !cellPick) {
-      return null;
-    }
-    const column = cellModel.columnIndex.get(cellPick.column);
-    const row = cellModel.rowIndex.get(cellPick.row);
-    if (column == null || row == null) {
-      return null;
-    }
-    const {def, cells, pairs, firstRow} = cellModel;
-    const value = pairs.get(cellPick.column)?.get(cellPick.row)?.value ?? null;
-    const xIndex = firstRow.get(cellPick.column);
-    const seriesValue: TooltipSeriesValue = {
-      key: def.key,
-      label: cellPick.row,
-      color: def.color ?? def._resolvedColor ?? DEFAULT_SERIES_COLOR,
-      type: def.type,
-      value,
-      formattedValue: formatValueText(value, undefined, textContext),
-    };
-    return {
-      column,
-      row,
-      xValue: xIndex == null ? cellPick.column : data[xIndex][cells.xKey],
-      seriesValue,
-    };
-  }, [cellModel, cellPick, data, textContext]);
+  const cell = useMemo(
+    () =>
+      cellModel && cellPick
+        ? cellModel.hovered(cellPick, data, textContext)
+        : null,
+    [cellModel, cellPick, data, textContext],
+  );
   const hasContent = cell != null || datum != null;
   const xValue = cell ? cell.xValue : datum?.[xKey];
 
