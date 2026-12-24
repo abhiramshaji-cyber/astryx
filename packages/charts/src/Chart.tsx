@@ -34,6 +34,7 @@ import {
 import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
+import {nearestX, scheduleNearestX} from './nearestX';
 import {
   ChartPointModeContext,
   ChartProvider,
@@ -571,22 +572,32 @@ export function Chart({
         buttons: e.buttons,
         pressure: e.pressure,
       };
-
-      // Find nearest point by x-distance only (full vertical column is the hover zone)
-      let nearest: ChartPointerEvent['nearest'] = null;
-      let bestXDist = Infinity;
-      for (const [seriesKey, points] of layout.resolved) {
-        for (const p of points) {
-          const xDist = Math.abs(p.px - cursor.x);
-          if (xDist < bestXDist) {
-            bestXDist = xDist;
-            nearest = {...p, seriesKey};
-          }
-        }
+      if (pointerHandlers.current.size === 0) {
+        return;
       }
-      dispatch({x: cursor.x, y: cursor.y, nearest, active: e.buttons > 0});
+
+      // The nearest point by x only: the full plot column is the hover zone.
+      dispatch({
+        x: cursor.x,
+        y: cursor.y,
+        nearest: nearestX(layout.resolved, cursor.x),
+        active: e.buttons > 0,
+      });
     },
     [layout.resolved, dispatch],
+  );
+
+  // Each layout schedules its index at commit, so the first hover finds it
+  // built. The cleanup cancels a build that has not run.
+  const scheduleNearestIndex = useCallback(
+    (eventLayer: SVGRectElement | null) =>
+      eventLayer
+        ? scheduleNearestX(
+            layout.resolved,
+            () => pointerHandlers.current.size > 0,
+          )
+        : undefined,
+    [layout.resolved],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -916,6 +927,7 @@ export function Chart({
 
           {/* 4. Event capture + interactions */}
           <rect
+            ref={scheduleNearestIndex}
             x={0}
             y={0}
             width={innerWidth}
