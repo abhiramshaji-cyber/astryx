@@ -20,6 +20,7 @@ import type {ScaleBand} from 'd3-scale';
 import type {
   ChartMargin,
   ChartPointerEvent,
+  ChartScale,
   ChartValueFormat,
   SeriesDef,
 } from '../types';
@@ -175,14 +176,16 @@ export interface CellSession {
 
 /** Cell mode, as the heatmapGL factory installs it. */
 export interface CellMode {
-  /** The cell model of a one-heatmap chart, per layout and data. */
-  model(
-    def: SeriesDef,
-    cells: HeatmapCells,
-    xScale: ScaleBand<string>,
-    yScale: ScaleBand<string>,
+  /**
+   * The cell model when the chart's only primary series is one built-in
+   * heatmap with both band scales, per layout and data; otherwise null.
+   */
+  select(
+    series: readonly SeriesDef[],
+    xScale: ChartScale,
+    yScale: ScaleBand<string> | undefined,
     data: readonly Record<string, unknown>[],
-  ): CellModel;
+  ): CellModel | null;
   /** A new session for one mounted ChartTooltip. */
   session(): CellSession;
 }
