@@ -377,7 +377,9 @@ export default defineConfig(
   // direction through Core's text-direction rule
   // (architecture:internationalization INV11), shows a shortened axis title
   // in full in the truncation tooltip that Core's Text uses, and fits an axis
-  // title at whole characters through Core's character splitter.
+  // title at whole characters through Core's character splitter, and ends a
+  // tooltip selection that stays after a touch lifts through Core's
+  // outside-press watch.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -395,6 +397,7 @@ export default defineConfig(
             '@astryxdesign/core/internal/text-direction',
             '@astryxdesign/core/internal/line-clamp',
             '@astryxdesign/core/internal/characters',
+            '@astryxdesign/core/internal/outside-press',
           ],
         },
       ],
