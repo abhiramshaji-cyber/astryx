@@ -41,6 +41,11 @@ import {internByIdentity} from './internByIdentity';
 import {readTableFallback} from './tableFallbacks';
 import type {TablePlugin} from './types';
 import {devWarn} from '../utils/devWarning';
+import {nameTablePlugin} from './tableAccessibility';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 // ======================================================================// Canonical Plugin Order
 // ======================================================================
@@ -92,7 +97,11 @@ function sortPluginEntries<T extends Record<string, unknown>>(
 // Plugin Validation (dev mode only)
 // ======================================================================
 /** Known declaration fields on the TablePlugin interface. */
-const VALID_DECLARATION_KEYS = new Set(['rowModel', 'renderState']);
+const VALID_DECLARATION_KEYS = new Set([
+  'rowModel',
+  'renderState',
+  'accessibility',
+]);
 
 /** Known transform method names on the TablePlugin interface. */
 const VALID_TRANSFORM_KEYS = new Set([
@@ -154,7 +163,8 @@ function validatePlugin<T extends Record<string, unknown>>(
   if (
     !hasTransforms &&
     plugin.renderState == null &&
-    readTableFallback(plugin) == null
+    readTableFallback(plugin) == null &&
+    plugin.accessibility == null
   ) {
     devWarn(
       'Table',
@@ -221,6 +231,12 @@ function mergePlugins<T extends Record<string, unknown>>(
   const sortedUserPlugins = userPlugins
     ? sortPluginEntries(Object.entries(userPlugins)).map(([, plugin]) => plugin)
     : [];
+  // Only a development diagnostic reads the names.
+  if (process.env.NODE_ENV !== 'production' && userPlugins) {
+    for (const [name, plugin] of Object.entries(userPlugins)) {
+      nameTablePlugin(plugin, name);
+    }
+  }
 
   return [...basePlugins, ...sortedUserPlugins];
 }
