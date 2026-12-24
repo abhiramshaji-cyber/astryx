@@ -12,8 +12,12 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {render, screen, fireEvent} from '@testing-library/react';
-import {useInternalListFocus, useListFocus} from './useListFocus';
+import {act, render, screen, fireEvent} from '@testing-library/react';
+import {
+  oneTabStopAmong,
+  useInternalListFocus,
+  useListFocus,
+} from './useListFocus';
 
 const NO_DISABLED: string[] = [];
 
@@ -276,6 +280,32 @@ describe('useListFocus roving tabindex (hasRovingTabIndex)', () => {
     fireEvent.keyDown(toolbar, {key: 'ArrowRight'});
     // ArrowRight is inert in vertical mode.
     expect(screen.getByTestId('B')).toHaveFocus();
+  });
+
+  it('moves the tab stop to an item that takes focus without a key, such as from a click', () => {
+    render(<RovingToolbar />);
+    act(() => screen.getByTestId('C').focus());
+    expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('lets a tabStopOrder keep the last word when an item takes focus', () => {
+    // An order that keeps the item holding the stop moves it with focus.
+    const {unmount} = render(
+      <RovingToolbar
+        tabStopOrder={oneTabStopAmong('button', '[role="toolbar"]')}
+      />,
+    );
+    act(() => screen.getByTestId('B').focus());
+    expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '-1');
+    unmount();
+    // An order that pins the stop, such as a checked radio, keeps it there.
+    render(<RovingToolbar tabStopOrder={orderBy('A')} />);
+    act(() => screen.getByTestId('C').focus());
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '-1');
   });
 
   it('does not manage tabindex when hasRovingTabIndex is off', () => {

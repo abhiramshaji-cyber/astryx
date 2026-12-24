@@ -383,6 +383,35 @@ describe('Toolbar', () => {
     expect(buttons[2]).toHaveAttribute('tabindex', '-1');
   });
 
+  it('moves its tab stop to a control a click focuses, so Shift+Tab leaves the row', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <button type="button">Cut</button>
+              <button type="button">Copy</button>
+              <button type="button">Paste</button>
+            </>
+          }
+        />
+      </>,
+    );
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    await user.click(paste);
+    expect(paste).toHaveFocus();
+    expect(paste).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Cut'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+  });
+
   it('stays a single tab stop when every control is a disabled Button', async () => {
     const user = userEvent.setup();
     render(
