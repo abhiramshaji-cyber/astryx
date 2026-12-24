@@ -151,6 +151,11 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  hoverTint: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
+  },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -246,6 +251,37 @@ function fitsOnRight(
   margin: number,
 ): boolean {
   return rightX + cardWidth <= viewportWidth - margin;
+}
+
+interface TintBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The hover tint: a rectangle in the theme's hover tint color, which takes no
+ * pointer events. Square without a `radius`. Internal to Charts.
+ */
+export function HoverTint({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: TintBox & {readonly radius?: number}) {
+  return (
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius}
+      ry={radius}
+      {...stylex.props(styles.hoverTint)}
+    />
+  );
 }
 
 /** Default tooltip body — used when `render` is not provided. */
@@ -913,16 +949,17 @@ export function ChartTooltip({
       const rectRight = Math.min(width, x + bw + pad);
       const rectWidth = rectRight - rectX;
       const topPad = Math.min(pad, margin.top);
+      const bandHeight = height + topPad;
+      // The band's corners are the bars' theme corners, capped by the band's
+      // own size; the bar series reads the theme and leaves the rule here.
+      const themeCorner = series.find(s => s._themeCorner)?._themeCorner;
       return (
-        <rect
+        <HoverTint
           x={rectX}
           y={-topPad}
           width={rectWidth}
-          height={height + topPad}
-          fill="currentColor"
-          opacity={0.06}
-          rx={4}
-          pointerEvents="none"
+          height={bandHeight}
+          radius={themeCorner?.(rectWidth, bandHeight) ?? 0}
         />
       );
     }
