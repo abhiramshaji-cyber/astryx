@@ -374,7 +374,17 @@ export const neutralTheme = defineTheme({
     item: {
       selected: {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[80]})`,
+        // The built-in choice rows already show selection with their marks.
+        ':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
       },
+    },
+    'command-palette-item': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+    'tree-list-item-label': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
     },
     'tree-list-item': {
       selected: {
@@ -479,6 +489,10 @@ export const neutralTheme = defineTheme({
       },
     },
 
+    'pagination-item': {
+      selected: {fontWeight: 'var(--font-weight-semibold)'},
+    },
+
     switch: {
       base: {
         '--color-background-gray': 'var(--color-border-emphasized)',
@@ -534,6 +548,42 @@ export const neutralTheme = defineTheme({
       },
       'variant:yellow': {
         '--color-text-secondary': `light-dark(${neutral.light[30]}, ${neutral.dark[75]})`,
+      },
+    },
+
+    'calendar-day': {
+      base: {
+        ':where(:not(:disabled, [aria-disabled="true"], [data-in-range="in-range"], [data-selected="selected"]))':
+          {color: 'var(--color-text-secondary)'},
+        ':hover:where(:not([data-selected="selected"]))': {
+          color: 'var(--color-text-primary)',
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+      'in-range': {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          fontWeight: 'var(--font-weight-semibold)',
+        },
+      },
+    },
+    'date-range-input-preset': {
+      base: {
+        fontWeight: 'var(--font-weight-normal)',
+        ':hover': {
+          color: 'var(--color-text-primary)',
+          // Paint emphasis without changing the label's advance width.
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
+        },
+      },
+      selected: {
+        ':where(:not(:disabled, [aria-disabled="true"]))': {
+          textShadow: '-0.017em 0 currentColor, 0.017em 0 currentColor',
+        },
       },
     },
 

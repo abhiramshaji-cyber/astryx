@@ -162,6 +162,14 @@ the fallback stops used when generating a color scale. Normal text on the tint
 must meet 4.5:1 against the composited background. The tint alone does not
 guarantee a visible selection or focus cue.
 
+In stock Neutral, unselected Item, ListItem, TreeList, and Command Palette row
+labels use regular weight (400); ordinary selected row labels use semibold
+(600). Item and ListItem descriptions inherit the row's weight. Built-in
+CheckboxListItem (including standalone use) and RadioListItem keep regular
+weight when their visible checkmark or radio dot conveys the same state. A
+checkbox for task completion or a separate action does not replace the
+selection cue on an ordinary selected Item or ListItem.
+
 In dark mode Neutral lifts `--color-text-secondary` to
 `neutral.dark[80]` on a selected `item` or `tree-list-item` (a checked
 CheckboxListItem row reflects `selected` on its `item` target), on a
@@ -171,6 +179,14 @@ whose unselected label sits on the translucent track over the page surface, so
 that text clears 4.5:1 at rest and under the hover overlay. Neutral's syntax `comment`, `operator` and
 `punctuation` colours are `neutral.light[35]` / `neutral.dark[75]`, so they
 read on a highlighted code line.
+
+In Neutral's Calendar, enabled dates in the selected range use semibold text,
+including the endpoints. The endpoints keep their filled circles and contrasting
+text. Enabled unselected dates use regular secondary text at rest. When the
+primary pointer can hover, enabled non-endpoint dates use semibold primary text
+on hover. Date-range preset labels stay regular. Enabled hover and selection
+add emphasis without resizing or moving the chips or resizing the popover.
+Disabled dates and presets do not receive this emphasis.
 
 This work does not add component states. It intentionally excludes
 `table-row-status`, which has no approved theming target, and SegmentedControl
