@@ -24,6 +24,7 @@ import {
 } from '../webgl';
 import {
   heatmapHook,
+  installHeatmapTable,
   type HeatmapCells,
   type HeatmapTableProps,
 } from './heatmapHook';
@@ -467,7 +468,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
     },
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
-  heatmapHook.table = HeatmapDataTable;
+  installHeatmapTable(HeatmapDataTable);
   return def;
 }
 
@@ -482,7 +483,8 @@ function HeatmapDataTable({
   data,
   formatXValue,
   cells,
-  name,
+  seriesKey,
+  seriesLabel,
   xCategories,
   rowCategories,
   label,
@@ -491,6 +493,7 @@ function HeatmapDataTable({
   scope,
 }: HeatmapTableProps) {
   const t = useTranslator();
+  const name = seriesLabel ?? seriesKey;
   const gridSize = xCategories.length * rowCategories.length;
   if (gridSize === 0) {
     return null;
