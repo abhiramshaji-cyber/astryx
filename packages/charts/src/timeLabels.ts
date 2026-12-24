@@ -17,18 +17,15 @@
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
 import {truncateCharacters} from '@astryxdesign/core/utils';
+import {dateTimeFormatFor} from '@astryxdesign/core/internal/calendar-system';
 import {
   EDGE_GAP,
   LABEL_GAP,
   estimatedLineBox,
-  thinTicks,
+  keptByMaxTicks,
   type LabelMetrics,
 } from './categoryLabelFit';
-import {
-  dateTimeFieldsFormat,
-  localTimeZoneName,
-  type DateTimeFields,
-} from './formatters';
+import {localTimeZoneName, type DateTimeFields} from './formatters';
 import {
   NARROWEST_GLYPH_EM,
   estimateTextWidth,
@@ -63,25 +60,20 @@ function hasVisibleContent(text: string): boolean {
 const NOT_CONTENT = /[\s\p{Cc}\p{Cf}\p{Mn}\p{Me}\u2026]/gu;
 const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
 
-type Granularity =
-  'year' | 'month' | 'day' | 'minute' | 'second' | 'millisecond';
-
-function granularityOf(step: TimeStep): Granularity {
-  switch (step.unit) {
-    case 'year':
-    case 'month':
-    case 'millisecond':
-      return step.unit;
-    case 'week':
-    case 'day':
-      return 'day';
-    case 'hour':
-    case 'minute':
-      return 'minute';
-    case 'second':
-      return 'second';
-  }
-}
+/**
+ * The finest field a step's labels show: 0 year, 1 month, 2 day, 3 minute,
+ * 4 second, 5 millisecond.
+ */
+const GRANULARITY: Record<TimeStep['unit'], number> = {
+  year: 0,
+  month: 1,
+  week: 2,
+  day: 2,
+  hour: 3,
+  minute: 3,
+  second: 4,
+  millisecond: 5,
+};
 
 interface FieldSet {
   year: boolean;
@@ -94,7 +86,7 @@ interface FieldSet {
 
 function fieldsFor(
   fields: FieldSet,
-  granularity: Granularity,
+  granularity: number,
   timeZone: string,
   calendar: CalendarSystem,
 ): DateTimeFields {
@@ -119,10 +111,10 @@ function fieldsFor(
   if (fields.time) {
     options.hour = 'numeric';
     options.minute = '2-digit';
-    if (granularity === 'second' || granularity === 'millisecond') {
+    if (granularity >= 4) {
       options.second = '2-digit';
     }
-    if (granularity === 'millisecond') {
+    if (granularity === 5) {
       options.fractionalSecondDigits = 3;
     }
   }
@@ -158,7 +150,7 @@ export function defaultTimeTickTexts(
   calendar: CalendarSystem,
   reuse?: TextReuse,
 ): string[] {
-  const granularity = granularityOf(step);
+  const granularity = GRANULARITY[step.unit];
   // The local zone is named, so a cached formatter never outlives a change
   // of the runtime's timezone.
   const timeZone =
@@ -168,10 +160,7 @@ export function defaultTimeTickTexts(
     .sort((a, b) => a.instant - b.instant);
   const dates = order.map(({instant}) => wallDate(instant, zone));
   const gregorian = calendar === 'gregory';
-  const showsTime =
-    granularity === 'minute' ||
-    granularity === 'second' ||
-    granularity === 'millisecond';
+  const showsTime = granularity >= 3;
   const era = gregorian && dates.some(date => date.year < 1);
   const repeatedWalls = new Set<number>();
   const firstInstantAtWall = new Map<number, number>();
@@ -190,9 +179,9 @@ export function defaultTimeTickTexts(
     const date = dates[i];
     const previous = i > 0 ? dates[i - 1] : undefined;
     const fields: FieldSet = {
-      year: granularity === 'year',
-      month: granularity === 'month' || granularity === 'day',
-      day: granularity === 'day',
+      year: granularity === 0,
+      month: granularity === 1 || granularity === 2,
+      day: granularity === 2,
       time: showsTime,
       era: false,
       offset: repeatedWalls.has(date.wall),
@@ -201,7 +190,7 @@ export function defaultTimeTickTexts(
       fields.year = true;
       fields.month = true;
       fields.day = true;
-    } else if (granularity !== 'year') {
+    } else if (granularity > 0) {
       const yearChanges = previous === undefined || previous.year !== date.year;
       if (yearChanges) {
         fields.year = true;
@@ -215,7 +204,7 @@ export function defaultTimeTickTexts(
     const key = `${instant}|${+fields.year}${+fields.month}${+fields.day}${+fields.era}${+fields.offset}`;
     let text = reuse?.texts.get(key);
     if (text === undefined) {
-      text = dateTimeFieldsFormat(
+      text = dateTimeFormatFor(
         locale,
         fieldsFor(fields, granularity, timeZone, calendar),
       ).format(instant);
@@ -281,16 +270,9 @@ export function timeLabelCap(
   if (maxTicks == null) {
     return count;
   }
-  if (Number.isInteger(maxTicks) && maxTicks > 0) {
-    return Math.min(count, maxTicks);
-  }
-  if (!maxTicks || !(count > maxTicks)) {
-    return count;
-  }
-  return thinTicks(
-    Array.from({length: count}, (_, i) => i),
-    maxTicks,
-  ).length;
+  return Number.isInteger(maxTicks) && maxTicks > 0
+    ? Math.min(count, maxTicks)
+    : keptByMaxTicks(count, maxTicks).length;
 }
 
 /**
@@ -395,13 +377,22 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     });
   };
 
-  /** Whether labels in display order sit inside the svg and clear of each other. */
-  const fitsTogether = (labels: readonly TimeLabel[]): boolean => {
+  /**
+   * Whether labels in display order keep the label gap and stay inside the
+   * svg. A label for which `mayCross` is true may cross the svg's edge.
+   */
+  const fitsTogether = (
+    labels: readonly TimeLabel[],
+    mayCross: (index: number) => boolean = () => false,
+  ): boolean => {
     let previousRight = -Infinity;
     for (const {index, width} of labels) {
       const left = offsets[index] - width / 2;
       const right = offsets[index] + width / 2;
-      if (left < minX || right > maxX || left < previousRight + LABEL_GAP) {
+      if (
+        ((left < minX || right > maxX) && !mayCross(index)) ||
+        left < previousRight + LABEL_GAP
+      ) {
         return false;
       }
       previousRight = right;
@@ -474,13 +465,10 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     return offsets[a] - offsets[b];
   }
 
-  /** Whether two labels keep the label gap between them. */
+  /** Whether two labels keep the label gap between them, wherever they sit. */
   function clearOf(a: TimeLabel, b: TimeLabel): boolean {
-    const [left, right] = byOffset(a.index, b.index) <= 0 ? [a, b] : [b, a];
-    return (
-      offsets[right.index] - right.width / 2 >=
-      offsets[left.index] + left.width / 2 + LABEL_GAP
-    );
+    const pair = byOffset(a.index, b.index) <= 0 ? [a, b] : [b, a];
+    return fitsTogether(pair, () => true);
   }
 
   /**
