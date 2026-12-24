@@ -379,7 +379,7 @@ export default defineConfig(
   // in full in the truncation tooltip that Core's Text uses, and fits an axis
   // title at whole characters through Core's character splitter, and ends a
   // tooltip selection that stays after a touch lifts through Core's
-  // outside-press watch.
+  // outside-press watch and flat-tree helpers.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -398,6 +398,7 @@ export default defineConfig(
             '@astryxdesign/core/internal/line-clamp',
             '@astryxdesign/core/internal/characters',
             '@astryxdesign/core/internal/outside-press',
+            '@astryxdesign/core/internal/flat-tree',
           ],
         },
       ],

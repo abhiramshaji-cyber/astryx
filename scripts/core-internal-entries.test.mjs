@@ -7,7 +7,8 @@
  *   (`@astryxdesign/core/internal/*`, spec:AST-017 FR21,
  *   architecture:react-component-runtime INV13): Core and Lab, and Charts
  *   only its calendar, shared-context, committed-ref, text-direction,
- *   line-clamp and characters entries, through the shared
+ *   line-clamp, characters, outside-press and flat-tree entries, through
+ *   the shared
  *   `@astryx/no-core-internal-import` rule
  * @position Node test over the lint config, so it needs no build; the rule's
  *   own cases live beside it in internal/eslint-plugin-astryx
@@ -32,6 +33,7 @@ const TEXT_DIRECTION = '@astryxdesign/core/internal/text-direction';
 const LINE_CLAMP = '@astryxdesign/core/internal/line-clamp';
 const CHARACTERS = '@astryxdesign/core/internal/characters';
 const OUTSIDE_PRESS = '@astryxdesign/core/internal/outside-press';
+const FLAT_TREE = '@astryxdesign/core/internal/flat-tree';
 
 /** The rule's setting as the repository's config resolves it for `file`. */
 async function settingAt(file) {
@@ -72,7 +74,7 @@ describe('core internal entries in lint', () => {
     expect(await settingAt('apps/docsite/src/Example.tsx')).toEqual([2]);
   });
 
-  it('are refused in Charts, except its calendar, shared-context, committed-ref, text-direction, line-clamp, characters and outside-press entries', async () => {
+  it('are refused in Charts, except its calendar, shared-context, committed-ref, text-direction, line-clamp, characters, outside-press and flat-tree entries', async () => {
     const file = 'packages/charts/src/Example.tsx';
     expect(await settingAt(file)).toEqual([
       2,
@@ -85,6 +87,7 @@ describe('core internal entries in lint', () => {
           LINE_CLAMP,
           CHARACTERS,
           OUTSIDE_PRESS,
+          FLAT_TREE,
         ],
       },
     ]);
@@ -98,6 +101,7 @@ describe('core internal entries in lint', () => {
         `import {TruncationTooltip} from '${LINE_CLAMP}';`,
         `import {splitCharacters} from '${CHARACTERS}';`,
         `import {watchOutsidePress} from '${OUTSIDE_PRESS}';`,
+        `import {shadowRootsOutward} from '${FLAT_TREE}';`,
         `import {useReorderSession} from '@astryxdesign/core/internal/reorder';`,
         `import {touch} from '@astryxdesign/core/internal/touch';`,
         `import {spring} from '@astryxdesign/core/motion';`,
