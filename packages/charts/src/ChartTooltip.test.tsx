@@ -2239,6 +2239,98 @@ describe('ChartTooltip touch input', () => {
     ).toHaveLength(0);
   });
 
+  describe('cell sessions across copies of Charts', () => {
+    const cells = [
+      {hour: '9', day: 'Mon', v: 1},
+      {hour: '10', day: 'Mon', v: 2},
+      {hour: '11', day: 'Mon', v: 3},
+      {hour: '9', day: 'Tue', v: 4},
+      {hour: '10', day: 'Tue', v: 5},
+      {hour: '11', day: 'Tue', v: 6},
+    ];
+    const heat = () =>
+      heatmapGL({
+        xKey: 'hour',
+        yKey: 'day',
+        valueKey: 'v',
+        colorRange: ['#ffffff', '#000000'],
+      });
+
+    it('takes a touch on a heatmap whose copy installs a session without current or clear', () => {
+      const series = [heat()];
+      const installed = heatmapHook.cellMode!;
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = (() =>
+        null) as unknown as typeof getContext;
+      const errors: unknown[] = [];
+      const onError = (event: ErrorEvent) => {
+        errors.push(event.error ?? event.message);
+        event.preventDefault();
+      };
+      window.addEventListener('error', onError);
+      // An older copy's session: the same calls, without `current` and
+      // `clear`.
+      heatmapHook.cellMode = {
+        select: installed.select,
+        session: () => {
+          const {
+            current: _current,
+            clear: _clear,
+            ...older
+          } = installed.session();
+          return older;
+        },
+      };
+      try {
+        const {plot} = renderChart({data: cells, xKey: 'hour', series});
+        fireEvent.pointerDown(plot, {clientX: 264, clientY: 183, ...TOUCH});
+        expect(shown()).toBeNull();
+        fireEvent.pointerUp(plot, {
+          clientX: 264,
+          clientY: 183,
+          ...TOUCH,
+          buttons: 0,
+        });
+        fireEvent.keyDown(document, {key: 'Escape'});
+        expect(errors).toEqual([]);
+        // It reports no pick, so the touch selects no cell.
+        expect(shown()).toBeNull();
+      } finally {
+        window.removeEventListener('error', onError);
+        HTMLCanvasElement.prototype.getContext = getContext;
+        heatmapHook.cellMode = installed;
+      }
+    });
+
+    it('keeps the calls an older tooltip makes on a current session', () => {
+      // An older tooltip calls only move, place, attach and markStale.
+      const mode = heatmapHook.cellMode!;
+      const model = mode.select(
+        [heat()],
+        scaleBand<string>().domain(['9', '10', '11']).range([0, 300]),
+        scaleBand<string>().domain(['Mon', 'Tue']).range([0, 200]),
+        cells,
+      )!;
+      const session = mode.session();
+      const pointer = (x: number, y: number) => ({
+        x,
+        y,
+        nearest: {px: x, py: y, py0: y, dataIndex: 0, seriesKey: 'h'},
+        active: false,
+      });
+      let placed = 0;
+      expect(session.move(pointer(150, 50), model, () => placed++)).toEqual({
+        column: '10',
+        row: 'Mon',
+      });
+      session.markStale();
+      expect(session.move(pointer(160, 60), model, () => placed++)).toBe(
+        undefined,
+      );
+      expect(placed).toBe(1);
+    });
+  });
+
   describe('pen buttons', () => {
     const HOVER = {pointerType: 'pen', buttons: 0, pressure: 0};
 

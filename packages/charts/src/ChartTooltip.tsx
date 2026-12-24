@@ -847,8 +847,8 @@ export function ChartTooltip({
   /** The selection a touch press made: a cell, or an x-group row. */
   const selectionKey = useCallback((): string | null => {
     if (cellModel) {
-      // A session from a copy of Charts without `current` has no pick to
-      // report, so a second tap there scrubs instead of ending the selection.
+      // A session from a copy of Charts without `current` reports no pick,
+      // so a touch on that copy's heatmap selects no cell.
       const pick = cellSession().current?.() ?? null;
       return pick ? `${pick.column}\u0000${pick.row}` : null;
     }
@@ -1015,10 +1015,9 @@ export function ChartTooltip({
         select(e);
         const key = selectionKey();
         if (key == null) {
-          // A press with nothing to select shows nothing.
-          if (touch.phase !== 'idle') {
-            endTouchSelection();
-          }
+          // A press with nothing to select shows nothing, also where the
+          // move above picked a cell that the session cannot report.
+          endTouchSelection();
           return;
         }
         // An active selection is not kept: release the page's kept slot and
