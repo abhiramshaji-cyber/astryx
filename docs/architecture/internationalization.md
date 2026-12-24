@@ -15,6 +15,7 @@ applies_to:
     packages/core/locales/,
     packages/core/src/i18n/generated-locales/,
     packages/core/src/i18n/generated-english/,
+    packages/charts/src/i18n/generated-english/,
     scripts/generate-i18n-runtime.mjs,
     scripts/i18n-english-fallback.mjs,
     packages/build/src/vite.ts,
@@ -46,6 +47,8 @@ verified_by:
     packages/core/src/utils/characters.test.ts,
     packages/core/src/i18n/useTranslator.test.tsx,
     packages/core/src/i18n/__tests__/englishFallback.test.ts,
+    packages/charts/src/i18n/englishFallback.test.ts,
+    packages/charts/src/i18n/chartEnglish.test.tsx,
     scripts/i18n-english-fallback.test.mjs,
     scripts/check-i18n-catalog.test.mjs,
     scripts/generate-i18n-runtime.test.mjs,
@@ -174,8 +177,8 @@ Astryx-owned string
   → exact locale
   → parent locale(s)
   → shipped English fallback
-      → each Core module's derived English map for the keys it names
-        (packages/core/src/i18n/generated-english/, ignored; scripts/i18n-english-fallback.mjs)
+      → each Core or Charts module's derived English map for the keys it names
+        (packages/{core,charts}/src/i18n/generated-english/, ignored; scripts/i18n-english-fallback.mjs)
       → the whole generated English catalog on public paths that resolve any Astryx key
 
 Locale-sensitive formatting or comparison
@@ -407,7 +410,7 @@ for all 31 shipped locales plus `pseudo`.
   queues another pass rather than being missed. A rich entry without a string
   `defaultMessage` fails generation; runtime maps carry no `description` or
   other metadata. The built-in English fallback reads English derived from the
-  generated English module: each Core module that names catalog keys registers
+  generated English module: each Core or Charts module that names catalog keys registers
   a derived map of exactly those keys, and public paths that resolve any Astryx
   key register the whole module. Neither path, shape, nor export of the rich
   catalogs changes because generated modules exist.
@@ -508,7 +511,8 @@ inferred from an implementation pull request.
 - `scripts/i18n-english-fallback.mjs`,
   `packages/core/src/i18n/englishFallback.ts`,
   `packages/core/src/i18n/fullEnglishFallback.ts` — derive each Core module's
-  English map into `packages/core/src/i18n/generated-english/` (ignored,
+  English map into `packages/core/src/i18n/generated-english/` and each Charts
+  module's into `packages/charts/src/i18n/generated-english/` (ignored,
   internal, not exported), check that every module naming catalog keys
   registers its own map, and name the public paths that register the whole
   catalog: the public `useTranslator`, the public `InternationalizationContext`
@@ -518,7 +522,11 @@ inferred from an implementation pull request.
   packages `useComponentTranslator` and `registerEnglishFallback`, the
   translator and English registration Core modules use, so a package can
   register the English of only the keys it names rather than the whole
-  catalog; it stays internal under `spec:AST-017` FR21.
+  catalog; it stays internal under `spec:AST-017` FR21. Charts modules
+  translate through it and register their own maps, so a chart page carries
+  the English of the keys Charts names rather than the whole catalog. No
+  Charts module imports the public `useTranslator`, the public context export,
+  or the whole catalog.
 - `packages/core/package.json` `exports` — publishes both `./locales/*.json` and
   `./locales/*.generated.js`.
 - `packages/build/src/vite.ts` — resolves both catalog import forms in source

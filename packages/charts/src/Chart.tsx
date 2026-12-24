@@ -46,11 +46,14 @@ import {
   HStack,
   VisuallyHidden,
   useLocale,
-  useTranslator,
   type BaseProps,
 } from '@astryxdesign/core';
 import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
 import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -84,6 +87,9 @@ import {
   type ChartLabelRoomValue,
   type LabelRoomStore,
 } from './labelRoom';
+import english from './i18n/generated-english/Chart.generated';
+
+registerEnglishFallback(english);
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -347,7 +353,7 @@ export function Chart({
   const titleRef = useRef<HTMLDivElement>(null);
   const [titleLabelInset, setTitleLabelInset] =
     useState<TitleLabelInset | null>(null);
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
   const noDataText = t('@astryx.chart.noData');
