@@ -30,11 +30,15 @@ import {
   heatmapHook,
   installHeatmapTable,
   type CellBox,
+  type CellMode,
   type CellModel,
+  type CellPick,
+  type CellSession,
   type HeatmapCells,
   type HeatmapPair,
   type HeatmapTableProps,
 } from './heatmapHook';
+import {placeCard} from '../cardPlacement';
 import {VisuallyHidden, useTranslator} from '@astryxdesign/core';
 import {formatValueText} from '../valueText';
 
@@ -224,6 +228,106 @@ function cellModel(
     },
   };
 }
+
+/**
+ * The cell-mode state of one mounted ChartTooltip. A move within the picked
+ * cell's steps changes nothing, unless a scroll or resize moved the cell on
+ * screen.
+ */
+function cellSession(): CellSession {
+  let pick: CellPick | null = null;
+  let stale = true;
+  return {
+    current: () => pick,
+    clear() {
+      pick = null;
+    },
+    markStale() {
+      stale = true;
+    },
+    move(e, model, place) {
+      const next = e.nearest == null ? null : model.pick(e.x, e.y);
+      if (pick?.column === next?.column && pick?.row === next?.row) {
+        if (next != null && stale) {
+          place();
+        }
+        return undefined;
+      }
+      pick = next;
+      return next;
+    },
+    place(model, view) {
+      const column = pick ? model.columnIndex.get(pick.column) : undefined;
+      const row = pick ? model.rowIndex.get(pick.row) : undefined;
+      const {svg} = view;
+      if (!svg || column == null || row == null || view.hidden) {
+        view.hideLayer();
+        return;
+      }
+      view.showLayer();
+      const layerHost = view.card.parentElement;
+      if (!layerHost) {
+        return;
+      }
+      const svgRect = svg.getBoundingClientRect();
+      // A cell card mirrors in a right-to-left region; the x-group and point
+      // cards do not.
+      const {x, y} = placeCard(
+        model.anchor(
+          column,
+          row,
+          svgRect.left + view.margin.left,
+          svgRect.top + view.margin.top,
+        ),
+        {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
+        {width: window.innerWidth, height: window.innerHeight},
+        view.placement,
+        {
+          flipBelow: true,
+          mirror:
+            getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
+        },
+      );
+      stale = false;
+      view.setCardPosition(current =>
+        current.x === x && current.y === y ? current : {x, y},
+      );
+    },
+    attach(view, picked, setOverlay, place) {
+      if (!picked) {
+        view.hideLayer();
+        return;
+      }
+      // Open the Layer before the first read, so the open and its placement
+      // cost one layout.
+      if (view.hidden) {
+        view.hideLayer();
+      } else {
+        view.showLayer();
+      }
+      const {svg} = view;
+      const parent = svg?.parentElement;
+      if (svg && parent) {
+        const svgRect = svg.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        const overlay = {
+          left: svgRect.left + view.margin.left - parentRect.left,
+          top: svgRect.top + view.margin.top - parentRect.top,
+        };
+        setOverlay(current =>
+          current?.left === overlay.left && current.top === overlay.top
+            ? current
+            : overlay,
+        );
+      }
+      if (!view.hidden && place) {
+        place();
+      }
+    },
+  };
+}
+
+const cellMode: CellMode = {model: cellModel, session: cellSession};
 
 const VERT = `
   attribute vec2 a_position;
@@ -588,7 +692,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
   installHeatmapTable(HeatmapDataTable);
-  heatmapHook.cellModel = cellModel;
+  heatmapHook.cellMode = cellMode;
   return def;
 }
 
