@@ -1069,13 +1069,15 @@ describe('ButtonGroup', () => {
       await user.click(trigger);
 
       // The menu's own items are a different list level (the boundary), so the
-      // group must not stamp them or hand them its tab stop.
+      // group must not stamp them or hand them its tab stop. The stop stays on
+      // a member of its own: the trigger the click focused.
       const item = screen.getByRole('menuitem', {
         name: 'Allow for 30 minutes',
         hidden: true,
       });
       expect(item.getAttribute('tabindex')).not.toBe('0');
-      expect(tabIndexOf('Allow once')).toBe('0');
+      expect(trigger.getAttribute('tabindex')).toBe('0');
+      expect(tabIndexOf('Allow once')).toBe('-1');
     });
   });
 });

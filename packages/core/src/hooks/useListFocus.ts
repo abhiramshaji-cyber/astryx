@@ -23,6 +23,7 @@ import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput} from '../utils/focusReturn';
 import {enclosingToolbar} from '../utils/enclosingToolbar';
+import {sharedWeakSet} from '../utils/sharedRealm';
 
 /**
  * Navigation orientation for a linear list.
@@ -177,9 +178,12 @@ export interface UseListFocusReturn<T extends HTMLElement = HTMLElement> {
   handleKeyDown: (e: React.KeyboardEvent) => void;
 
   /**
-   * Focus handler to attach to the container's `onFocus`. Keeps the roving tab
-   * stop in sync when `hasRovingTabIndex` is enabled; a no-op otherwise, so it is
-   * always safe to attach.
+   * Focus handler to attach to the container's `onFocus`. With
+   * `hasRovingTabIndex`, the focused item takes the tab stop however it took
+   * focus (a key, a click, script), so Tab returns to it; a `tabStopOrder`
+   * still decides where the stop ends up. When roving lists nest, the
+   * innermost one moves the stop and an outer one keeps its own. A no-op
+   * otherwise, so it is always safe to attach.
    */
   handleFocus: (e: React.FocusEvent) => void;
 
@@ -418,6 +422,16 @@ export function oneTabStopAmong(
     return stop == null ? items : [stop, ...items.filter(el => el !== stop)];
   };
 }
+
+/**
+ * Focus events whose roving tab stop a list has already moved. The event
+ * reaches the innermost list first. Shared by every copy of Core, so nested
+ * lists from two copies agree.
+ */
+const focusPlacedByInnerList = sharedWeakSet<Event>(
+  'hooks/use-list-focus/focus-placed-by-inner-list',
+  1,
+);
 
 /**
  * Whether `key` moves focus along a toolbar that holds `list` among its own
@@ -768,15 +782,35 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
   );
 
   /**
-   * Keep the roving stop pointing at whatever ended up focused (e.g. a click
-   * or programmatic focus) so the next Tab behaves correctly. No-op unless
-   * roving tabindex is enabled.
+   * Moves the roving stop to the item that took focus (from a key, a click
+   * or script), so the next Tab returns to it. No-op unless roving tabindex
+   * is enabled.
    */
-  const handleFocus = useCallback(() => {
-    if (hasRovingTabIndex) {
+  const handleFocus = useCallback(
+    (e: React.FocusEvent) => {
+      if (!hasRovingTabIndex) {
+        return;
+      }
+      // The innermost roving list moves the stop. An outer list that holds it,
+      // such as a toolbar around a SegmentedControl, keeps its own stop.
+      // An owner's tabStopOrder still decides in syncTabStops below.
+      if (!focusPlacedByInnerList.has(e.nativeEvent)) {
+        const target = e.target as Node;
+        const items = getItems();
+        const focused = items.find(
+          item => item === target || item.contains(target),
+        );
+        if (focused != null) {
+          focusPlacedByInnerList.add(e.nativeEvent);
+          for (const el of items) {
+            setTabIndex(el, el === focused ? 0 : -1);
+          }
+        }
+      }
       syncTabStops();
-    }
-  }, [hasRovingTabIndex, syncTabStops]);
+    },
+    [hasRovingTabIndex, getItems, setTabIndex, syncTabStops],
+  );
 
   /**
    * Handle keyboard navigation.
