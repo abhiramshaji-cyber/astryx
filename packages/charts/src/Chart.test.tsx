@@ -637,7 +637,7 @@ describe('Chart data table fallback', () => {
       const tables = screen.getAllByRole('table');
       expect(tables).toHaveLength(1);
       expect(tables[0]).toHaveAccessibleName(
-        'Chart of heatmap-profit by month: heatmap-profit',
+        'Chart of heatmap-profit by month: Heatmap',
       );
     });
 
@@ -965,7 +965,7 @@ describe('Chart heatmap tables', () => {
   it('lays a heatmap out as a table: a row per x category, a column per row category', () => {
     render(<Chart data={small} xKey="hour" title="Load" series={[heat()]} />);
     reportWidth(600);
-    const table = screen.getByRole('table', {name: 'Load: heatmap-v'});
+    const table = screen.getByRole('table', {name: 'Load: Heatmap'});
     expect(tableRows(table)).toEqual([
       ['hour', 'Mon', 'Tue'],
       ['9', '1', '3'],
@@ -1072,7 +1072,7 @@ describe('Chart heatmap tables', () => {
     }
   });
 
-  it('names a heatmap with a label by that label, and one without by its key', () => {
+  it('names a heatmap with a label by that label, and one without by its place', () => {
     const data = small.map(d => ({...d, w: (d.v ?? 0) * 10}));
     const traffic = Object.assign(heat('w'), {label: 'Traffic'});
     render(
@@ -1088,7 +1088,7 @@ describe('Chart heatmap tables', () => {
       screen
         .getAllByRole('table')
         .map(t => t.querySelector('caption')!.textContent),
-    ).toEqual(['Load: heatmap-v', 'Load: Traffic']);
+    ).toEqual(['Load: Heatmap 1', 'Load: Traffic']);
   });
 
   it('renders no table that another React copy installed', () => {
@@ -1111,7 +1111,7 @@ describe('Chart heatmap tables', () => {
     }
     render(<Chart data={small} xKey="hour" title="Load" series={series} />);
     reportWidth(600);
-    expect(screen.getByRole('table')).toHaveAccessibleName('Load: heatmap-v');
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: Heatmap');
   });
 
   it('gives each heatmap its own captioned table, after the per-row table', () => {
@@ -1129,7 +1129,176 @@ describe('Chart heatmap tables', () => {
       screen
         .getAllByRole('table')
         .map(t => t.querySelector('caption')!.textContent),
-    ).toEqual(['Load data', 'Load: heatmap-v', 'Load: heatmap-w']);
+    ).toEqual(['Load data', 'Load: Heatmap 1', 'Load: Heatmap 2']);
+  });
+
+  describe('heatmap names', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10, x: 1}));
+    // The factory takes no label; a label set on the built series is kept.
+    const labeled = (valueKey: string, label: string) =>
+      Object.assign(heat(valueKey), {label});
+    const captions = () =>
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent);
+
+    it('names a chart\'s only heatmap "Heatmap", not by its key', () => {
+      render(<Chart data={data} xKey="hour" title="Load" series={[heat()]} />);
+      reportWidth(600);
+      expect(captions()).toEqual(['Load: Heatmap']);
+    });
+
+    it('numbers each unlabeled heatmap by its place among all heatmaps', () => {
+      render(
+        <Chart
+          data={data}
+          xKey="hour"
+          title="Load"
+          series={[heat('v'), labeled('w', 'Traffic'), heat('x')]}
+        />,
+      );
+      reportWidth(600);
+      expect(captions()).toEqual([
+        'Load: Heatmap 1',
+        'Load: Traffic',
+        'Load: Heatmap 3',
+      ]);
+    });
+
+    it('uses the label of a labeled heatmap beside an unlabeled one', () => {
+      render(
+        <Chart
+          data={data}
+          xKey="hour"
+          title="Load"
+          series={[labeled('v', 'Traffic'), heat('w')]}
+        />,
+      );
+      reportWidth(600);
+      expect(captions()).toEqual(['Load: Traffic', 'Load: Heatmap 2']);
+    });
+
+    it('reads a supplied translation and formats the number for the locale', () => {
+      render(
+        <InternationalizationProvider
+          locale="ar-SA"
+          messages={{
+            'ar-SA': {
+              '@astryx.chart.heatmapNameNumbered': {
+                defaultMessage: 'خريطة حرارية {position, number}',
+              },
+            },
+          }}>
+          <Chart
+            data={data}
+            xKey="hour"
+            title="Load"
+            series={[heat('v'), heat('w')]}
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['خريطة حرارية ١', 'خريطة حرارية ٢']);
+    });
+
+    it("falls back to shipped English without a translation, with the locale's digits", () => {
+      render(
+        <InternationalizationProvider locale="ar-SA" messages={{'ar-SA': {}}}>
+          <Chart
+            data={data}
+            xKey="hour"
+            title="Load"
+            series={[heat('v'), heat('w')]}
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['Heatmap ١', 'Heatmap ٢']);
+    });
+
+    it('names a heatmap by its key when an older chart passes no place', () => {
+      // A chart from a copy of Charts without the place props renders this
+      // copy's table: the name falls back to the key, never "Heatmap NaN".
+      const series = [heat('v'), heat('w')];
+      const Table = readHeatmapTable()!;
+      installHeatmapTable(props => {
+        const {position: _position, count: _count, ...older} = props;
+        return <Table {...(older as typeof props)} />;
+      });
+      try {
+        render(<Chart data={data} xKey="hour" title="Load" series={series} />);
+        reportWidth(600);
+        expect(captions()).toEqual(['Load: heatmap-v', 'Load: heatmap-w']);
+      } finally {
+        installHeatmapTable(Table);
+      }
+    });
+
+    it('gives an older table the series key and label it names by', () => {
+      // A table from a copy of Charts that names a heatmap by its label or
+      // key reads the same props from this chart.
+      const series = [heat('v'), labeled('w', 'Traffic')];
+      const installed = readHeatmapTable()!;
+      installHeatmapTable(({label, seriesKey, seriesLabel}) => (
+        <table>
+          <caption>{`${label}: ${seriesLabel ?? seriesKey}`}</caption>
+        </table>
+      ));
+      try {
+        render(<Chart data={data} xKey="hour" title="Load" series={series} />);
+        reportWidth(600);
+        expect(captions()).toEqual(['Load: heatmap-v', 'Load: Traffic']);
+      } finally {
+        installHeatmapTable(installed);
+      }
+    });
+
+    it('names heatmaps as the rule does, over generated mixes', () => {
+      let seed = 11;
+      const next = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      const keys = ['a', 'b', 'c', 'd', 'e'];
+      for (let run = 0; run < 40; run++) {
+        const count = 1 + Math.floor(next() * keys.length);
+        const labels = keys
+          .slice(0, count)
+          .map(key => (next() < 0.4 ? `Label ${key}` : null));
+        const rows = small.map(d =>
+          Object.fromEntries([
+            ['hour', d.hour],
+            ['day', d.day],
+            ...keys.map((key, k) => [key, k + 1]),
+          ]),
+        );
+        // The oracle: a label names its heatmap; otherwise a lone heatmap is
+        // "Heatmap", and each of several is numbered by its place.
+        const expected = labels.map((label, i) =>
+          label != null
+            ? `Load: ${label}`
+            : count === 1
+              ? 'Load: Heatmap'
+              : `Load: Heatmap ${i + 1}`,
+        );
+        const series = labels.map((label, i) =>
+          label != null ? labeled(keys[i], label) : heat(keys[i]),
+        );
+        const view = render(
+          <Chart data={rows} xKey="hour" title="Load" series={series} />,
+        );
+        reportWidth(600);
+        expect({run, captions: captions()}).toEqual({
+          run,
+          captions: expected,
+        });
+        view.unmount();
+      }
+    });
   });
 
   const grid = (hours: number, days: number) =>
@@ -1179,9 +1348,7 @@ describe('Chart heatmap tables', () => {
     reportWidth(600);
     expect(screen.getAllByRole('table')).toHaveLength(1);
     expect(screen.getByRole('table')).toHaveAccessibleName('Load data');
-    expect(
-      screen.getByText('Load: heatmap-v data summary'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Load: Heatmap data summary')).toBeInTheDocument();
     unmount();
 
     // 101 rows over a 2-by-2 grid: a large per-row table, a small heatmap.
@@ -1201,7 +1368,7 @@ describe('Chart heatmap tables', () => {
     );
     reportWidth(600);
     expect(screen.getAllByRole('table')).toHaveLength(1);
-    expect(screen.getByRole('table')).toHaveAccessibleName('Load: heatmap-v');
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: Heatmap');
     expect(screen.getByText('Load data summary')).toBeInTheDocument();
   });
 
@@ -1218,16 +1385,14 @@ describe('Chart heatmap tables', () => {
     ];
     render(<Chart data={data} xKey="hour" title="Load" series={[heat()]} />);
     reportWidth(600);
-    expect(
-      screen.getByText('Load: heatmap-v data summary'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Load: Heatmap data summary')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list'))
         .getAllByRole('listitem')
         .map(item => item.textContent),
     ).toEqual([
       // −50 is superseded; the tie at 5 names h0, d0, first in data order.
-      'heatmap-v: 110 points, from 5 at h0, d0 to 12 at h9, d2, 106 missing',
+      'Heatmap: 110 points, from 5 at h0, d0 to 12 at h9, d2, 106 missing',
     ]);
   });
 
@@ -1242,7 +1407,7 @@ describe('Chart heatmap tables', () => {
     );
     reportWidth(600);
     expect(screen.getByRole('listitem').textContent).toBe(
-      'heatmap-v: 110 points, 110 missing',
+      'Heatmap: 110 points, 110 missing',
     );
   });
 

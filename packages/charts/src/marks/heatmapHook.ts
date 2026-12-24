@@ -32,9 +32,9 @@ export interface HeatmapTableProps {
   readonly data: readonly Record<string, unknown>[];
   readonly formatXValue: ChartValueFormat | undefined;
   readonly cells: HeatmapCells;
-  /** The series key, which names a heatmap without a label. */
+  /** The series key, which names a heatmap only when its place is unknown. */
   readonly seriesKey: string;
-  /** The series label, if any. */
+  /** The series label; without one, the table names the heatmap itself. */
   readonly seriesLabel: string | undefined;
   /** The heatmap's 1-based place among the chart's built-in heatmaps. */
   readonly position: number;

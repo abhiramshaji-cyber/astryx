@@ -485,6 +485,8 @@ function HeatmapDataTable({
   cells,
   seriesKey,
   seriesLabel,
+  position,
+  count,
   xCategories,
   rowCategories,
   label,
@@ -493,7 +495,16 @@ function HeatmapDataTable({
   scope,
 }: HeatmapTableProps) {
   const t = useTranslator();
-  const name = seriesLabel ?? seriesKey;
+  // Without a label, a chart's only heatmap is "Heatmap"; with several, each
+  // takes its place among all of them, labeled ones included. A chart from a
+  // copy of Charts that passes no place names it by its key.
+  const name =
+    seriesLabel ??
+    (count === 1
+      ? t('@astryx.chart.heatmapName')
+      : Number.isFinite(position)
+        ? t('@astryx.chart.heatmapNameNumbered', {position})
+        : seriesKey);
   const gridSize = xCategories.length * rowCategories.length;
   if (gridSize === 0) {
     return null;
