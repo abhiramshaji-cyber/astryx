@@ -852,6 +852,7 @@ export function Chart({
             label={accessibleLabel}
             textContext={textContext}
             maxCells={MAX_TABLE_CELLS}
+            scope={layout.xScale}
           />
         ))}
     </div>
