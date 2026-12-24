@@ -258,6 +258,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/committed-ref',
   'internal/text-direction',
   'internal/characters',
+  'internal/flat-tree',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',
