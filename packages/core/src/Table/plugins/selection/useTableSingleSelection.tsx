@@ -14,7 +14,7 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {createContext, use, useId, type ReactNode} from 'react';
+import {use, useId, type ReactNode} from 'react';
 import {VisuallyHidden} from '../../../VisuallyHidden/VisuallyHidden';
 import type {TablePlugin} from '../../types';
 import {
@@ -23,6 +23,7 @@ import {
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/selection/useTableSingleSelection.generated';
 import {SelectionRadio} from './SelectionRadio';
+import {createSharedContext} from '../../../utils/sharedContext';
 import {
   SELECTION_CONTROLS,
   useTableSelection,
@@ -62,7 +63,11 @@ function SingleSelectionHeader() {
   );
 }
 
-const RadioGroupContext = createContext('');
+const RadioGroupContext = createSharedContext(
+  'TableSelectionRadioGroup',
+  1,
+  '',
+);
 RadioGroupContext.displayName = 'TableSelectionRadioGroup';
 
 function RadioGroup({children}: {children: ReactNode}) {
